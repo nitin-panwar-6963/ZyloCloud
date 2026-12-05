@@ -1,0 +1,16 @@
+# Whole app (frontend + backend API) behind one public HTTPS address.
+# If the server IP changes (e.g. you assign a Static Public IP in Azure), update the
+# one line below to match the new IP and run: docker compose up -d --build caddy
+http://localhost:200 {
+	encode gzip zstd
+
+	# Backend API (FastAPI) - only reachable through Caddy
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
+
+	# Frontend
+	handle {
+		reverse_proxy frontend:100
+	}
+}
