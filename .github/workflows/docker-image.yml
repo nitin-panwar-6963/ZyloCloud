@@ -1,0 +1,129 @@
+
+name: Docker Image
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
+      - 'frontend/**'
+
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push'
+    steps:
+      - name: checkout
+        uses: actions/checkout@v6
+
+      - name: Build backend image
+        run: docker build -t zylocloud-backend:latest ./backend/.
+
+      - name: Build frontend image
+        run: docker build -t zylocloud-frontend:latest ./frontend/.
+
+      - name: Save docker images
+        run: |
+          docker save -o image.tar \
+            zylocloud-backend:latest \
+            zylocloud-frontend:latest
+
+      - name: Upload the artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: docker-image
+          path: image.tar
+
+  trivy:
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push'
+    steps:
+      - name: Download the artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: docker-image
+
+      - name: Load the image
+        run: docker load -i image.tar
+
+      - name: Scan Backend Image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'zylocloud-backend:latest'
+          format: 'table'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+      - name: Scan Frontend Image
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: 'zylocloud-frontend:latest'
+          format: 'table'
+          ignore-unfixed: true
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+
+  dockerhub:
+    runs-on: ubuntu-latest
+    needs: trivy
+    if: github.event_name == 'push'
+    steps:
+      - name: Download the artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: docker-image
+
+      - name: Load the image
+        run: docker load -i image.tar
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Tag Docker Images
+        run: |
+          VERSION=${GITHUB_REF_NAME}
+
+          docker tag zylocloud-backend:latest \
+            ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
+
+          docker tag zylocloud-frontend:latest \
+            ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-frontend:${VERSION}
+
+          if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
+            docker tag zylocloud-backend:latest \
+              ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
+
+            docker tag zylocloud-frontend:latest \
+              ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-frontend:latest
+          fi
+
+      - name: Push Backend Image
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${GITHUB_REF_NAME}
+
+      - name: Push Frontend Image
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-frontend:${GITHUB_REF_NAME}
+
+      - name: Push Latest Images
+        if: github.ref_type == 'branch'
+        run: |
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-frontend:latest
