@@ -5,8 +5,6 @@ on:
     workflows: ["Frontend Docker Image"]
     types:
       - completed
-    branches:
-      - main
 
   workflow_dispatch:
 
@@ -17,6 +15,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Build backend image
         run: docker build -t zylocloud-backend:latest ./backend/.
@@ -71,21 +71,16 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Tag Docker Image
+      - name: Tag & Push Backend Image
         run: |
-          VERSION=${GITHUB_REF_NAME}
+          VERSION=${{ github.event.workflow_run.head_branch || github.ref_name }}
 
           docker tag zylocloud-backend:latest \
             ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
+          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
 
-          if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
+          if [[ "$VERSION" == "main" ]]; then
             docker tag zylocloud-backend:latest \
               ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
+            docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
           fi
-
-      - name: Push Backend Image
-        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${GITHUB_REF_NAME}
-
-      - name: Push Latest Image
-        if: github.ref_type == 'branch'
-        run: docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
