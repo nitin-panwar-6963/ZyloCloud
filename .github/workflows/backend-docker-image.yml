@@ -1,29 +1,22 @@
 name: Backend Docker Image
 
 on:
-  push:
-    branches:
-      - main
-    tags:
-      - 'v*'
-    paths:
-      - 'backend/**'
-
-  pull_request:
-    branches:
-      - main
-    paths:
-      - 'backend/**'
+  workflow_run:
+    workflows: ["Frontend Docker Image"]
+    types:
+      - completed
 
   workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Build backend image
         run: docker build -t zylocloud-backend:latest ./backend/.
@@ -40,7 +33,7 @@ jobs:
   trivy:
     runs-on: ubuntu-latest
     needs: build
-    if: github.event_name == 'push'
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Download artifact
         uses: actions/download-artifact@v6
@@ -62,7 +55,7 @@ jobs:
   dockerhub:
     runs-on: ubuntu-latest
     needs: trivy
-    if: github.event_name == 'push'
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Download artifact
         uses: actions/download-artifact@v6
@@ -78,13 +71,16 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Tag & Push Backend Image
+      - name: Tag Docker Image
         run: |
-          VERSION=${GITHUB_REF_NAME}
-          docker tag zylocloud-backend:latest ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
+          VERSION=${{ github.event.workflow_run.head_branch || github.ref_name }}
+
+          docker tag zylocloud-backend:latest \
+            ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
           docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
 
-          if [[ "$GITHUB_REF_TYPE" == "branch" ]]; then
-            docker tag zylocloud-backend:latest ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
+          if [[ "$VERSION" == "main" ]]; then
+            docker tag zylocloud-backend:latest \
+              ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
             docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
           fi
