@@ -1,0 +1,128 @@
+# configure the ec2 server for app deployment
+
+
+- name: Configure EC2 for ZyloCloud
+  hosts: servers
+  become: yes
+
+  vars:
+    project_name: zylocloud
+    project_dir: /opt/zylocloud
+    config_dir: /etc/zylocloud
+    docker_user: ubuntu
+
+  tasks:
+
+    - name: Update package cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Upgrade system packages
+      apt:
+        upgrade: dist
+
+    - name: Install required packages
+      apt:
+        name:
+          - docker.io
+          - docker-compose-v2
+          - git
+          - curl
+          - wget
+          - unzip
+          - jq
+          - ca-certificates
+        state: present
+
+    - name: Start Docker service
+      service:
+        name: docker
+        state: started
+        enabled: yes
+
+    - name: Add Ubuntu to Docker group
+      user:
+        name: "{{ docker_user }}"
+        groups: docker
+        append: yes
+
+    - name: Create ZyloCloud project directory
+      file:
+        path: "{{ project_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0755"
+
+    - name: Create configuration directory
+      file:
+        path: "{{ config_dir }}"
+        state: directory
+        owner: ubuntu
+        group: ubuntu
+        mode: "0750"
+
+    - name: Copy backend environment
+      copy:
+        src: /etc/zylocloud/backend.env
+        dest: /etc/zylocloud/backend-env
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+
+    - name: Copy frontend environment
+      copy:
+        src: /etc/zylocloud/frontend.env
+        dest: /etc/zylocloud/frontend-env
+        owner: ubuntu
+        group: ubuntu
+        mode: "0600"
+
+    - name: Create DNS configuration directory
+      file:
+        path: /etc/systemd/resolved.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Configure DNS
+      copy:
+        dest: /etc/systemd/resolved.conf.d/dns.conf
+        mode: "0644"
+        content: |
+          [Resolve]
+          DNS=8.8.8.8 1.1.1.1
+          FallbackDNS=8.8.4.4 1.0.0.1
+      notify: Restart systemd-resolved
+
+    - name: Check Docker version
+      command: docker --version
+      register: docker_version
+      changed_when: false
+
+    - name: Check Docker Compose version
+      command: docker compose version
+      register: compose_version
+      changed_when: false
+
+    - name: Display Docker version
+      debug:
+        var: docker_version.stdout
+
+    - name: Display Docker Compose version
+      debug:
+        var: compose_version.stdout
+
+    - name: Check Git version
+      command: git --version
+      register: git_version
+      changed_when: false
+
+    - name: Display Git version
+      debug:
+        var: git_version.stdout
+
+  handlers:
+    - name: Import handlers
+      ansible.builtin.import_tasks: handlers/main.yml
+
