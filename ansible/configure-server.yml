@@ -1,6 +1,5 @@
 # configure the ec2 server for app deployment
 
-
 - name: Configure EC2 for ZyloCloud
   hosts: servers
   become: yes
