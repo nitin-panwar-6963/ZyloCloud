@@ -1,0 +1,8 @@
+#handlers for the systemd service for dns configurations
+
+
+- name: Restart systemd-resolved
+  service:
+    name: systemd-resolved
+    state: restarted
+
