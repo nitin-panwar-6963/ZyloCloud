@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - 'backend/main.py'
+  workflow_dispatch: 
 
 jobs:
   code-linting:
