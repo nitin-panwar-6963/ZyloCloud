@@ -22,10 +22,10 @@ app.add_middleware(CORSMiddleware, allow_origins=[os.getenv("CORS_ORIGIN", "http
 bearer = HTTPBearer()
 
 
-def user(c: HTTPAuthorizationCredentials = Depends(bearer)):  # noqa: B008
+def user(c: HTTPAuthorizationCredentials = Depends(bearer)):  
     try:
         return sb.auth.get_user(c.credentials).user.id
-    except Exception:  # noqa: BLE001
+    except Exception:  
         raise HTTPException(401, "Invalid or expired token")
 
 
@@ -48,7 +48,7 @@ def health():
 
 
 @app.post("/api/upload")
-def upload(r: UploadReq, uid: str = Depends(user)):  # noqa: B008
+def upload(r: UploadReq, uid: str = Depends(user)): 
     name = re.sub(r"[^\w.\- ]", "_", r.filename)[:200]
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     if ext not in ALLOWED:
@@ -63,17 +63,17 @@ def upload(r: UploadReq, uid: str = Depends(user)):  # noqa: B008
 
 
 @app.get("/api/files")
-def files(uid: str = Depends(user)):  # noqa: B008
+def files(uid: str = Depends(user)):  
     return sb.table("files").select("*").eq("user_id", uid).order("uploaded_at", desc=True).execute().data
 
 
 @app.get("/api/files/{fid}")
-def one(fid: str, uid: str = Depends(user)):  # noqa: B008
+def one(fid: str, uid: str = Depends(user)):  
     return owned(fid, uid)
 
 
 @app.delete("/api/files/{fid}")
-def delete(fid: str, uid: str = Depends(user)):  # noqa: B008
+def delete(fid: str, uid: str = Depends(user)):  
     f = owned(fid, uid)
     s3.delete_object(Bucket=RAW, Key=f["raw_s3_key"])
     if f["compressed_s3_key"]:
@@ -87,7 +87,7 @@ def presign(bucket, key, name):
 
 
 @app.get("/api/files/{fid}/download")
-def dl(fid: str, uid: str = Depends(user)):  # noqa: B008
+def dl(fid: str, uid: str = Depends(user)):  
     f = owned(fid, uid)
     if f["status"] != "compressed" or not f["compressed_s3_key"]:
         raise HTTPException(409, "Compression not finished")
@@ -95,7 +95,7 @@ def dl(fid: str, uid: str = Depends(user)):  # noqa: B008
 
 
 @app.get("/api/files/{fid}/download-original")
-def dlo(fid: str, uid: str = Depends(user)):  # noqa: B008
+def dlo(fid: str, uid: str = Depends(user)): 
     f = owned(fid, uid)
     if f["status"] == "uploading":
         raise HTTPException(409, "Upload not finished")
@@ -103,7 +103,7 @@ def dlo(fid: str, uid: str = Depends(user)):  # noqa: B008
 
 
 @app.get("/api/analytics")
-def analytics(uid: str = Depends(user)):  # noqa: B008
+def analytics(uid: str = Depends(user)):  
     fs = sb.table("files").select("*").eq("user_id", uid).execute().data
     done = [f for f in fs if f["status"] == "compressed"]
     orig = sum(f["original_size"] for f in done)
@@ -129,5 +129,5 @@ def analytics(uid: str = Depends(user)):  # noqa: B008
 
 
 @app.get("/api/compression/history")
-def history(uid: str = Depends(user)):  # noqa: B008
+def history(uid: str = Depends(user)):  
     return sb.table("compression_history").select("*, files(original_filename)").eq("user_id", uid).order("created_at", desc=True).limit(100).execute().data
