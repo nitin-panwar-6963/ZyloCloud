@@ -1,7 +1,7 @@
 import {useEffect,useState} from "react";
 import {Navigate,NavLink,Route,Routes,useNavigate} from "react-router-dom";
 import {BarChart,Bar,XAxis,YAxis,Tooltip,Legend,CartesianGrid,ResponsiveContainer,PieChart,Pie,Cell,LineChart,Line} from "recharts";
-import {Home,File as FileIcon,Settings,LogOut,Mail,Lock,Eye,EyeOff,Upload,Download,Trash2,Database,Minimize2,CheckCircle2,BarChart3,X,Zap,ShieldCheck,UploadCloud,FolderOpen} from "lucide-react";
+import {Home,File as FileIcon,Settings,LogOut,Mail,Lock,Eye,EyeOff,Download,Trash2,Database,Minimize2,CheckCircle2,BarChart3,X,Zap,ShieldCheck,UploadCloud,FolderOpen} from "lucide-react";
 import {supabase,api,fmt,uploadToS3} from "./lib";
 import Cloud,{Logo} from "./Cloud";
 
@@ -112,7 +112,7 @@ function UploadPage(){
 
 function Details({id,onClose}){
   const [f,setF]=useState(null);
-  useEffect(()=>{api(`/api/files/${id}`).then(setF).catch(()=>onClose())},[id]);
+  useEffect(()=>{api(`/api/files/${id}`).then(setF).catch(()=>onClose())},[id,onClose]);
   const row=(k,v)=><div className="flex justify-between py-2 border-b border-[#E2E8F0] text-sm"><span className="text-slate-500">{k}</span><span className="font-medium text-right break-all">{v}</span></div>;
   return(<div className="fixed inset-0 bg-slate-900/40 flex items-center justify-center z-50 p-4" onClick={onClose}><div className="card p-6 w-full max-w-md" onClick={e=>e.stopPropagation()}>
     <div className="flex justify-between items-center mb-3"><h3 className="font-bold text-lg">File details</h3><button onClick={onClose}><X size={18}/></button></div>
