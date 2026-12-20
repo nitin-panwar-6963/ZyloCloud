@@ -1,22 +1,42 @@
-name: Backend Docker Image
+# Goal: Lint backend code with Ruff, build Docker image, scan with Trivy, and push to DockerHub (PRs run lint, build & Trivy).
+name: Backend CI/CD
 
 on:
-  workflow_run:
-    workflows: ["Frontend Docker Image"]
-    types:
-      - completed
-
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'backend/**'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'backend/**'
   workflow_dispatch:
 
 jobs:
-  build:
+  lint:
+    name: Lint Backend Code
     runs-on: ubuntu-latest
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@v4
+
+      - name: Install Linting tool
+        run: pip install ruff
+
+      - name: Check the code
+        run: ruff check backend/main.py
+
+  build:
+    name: Build Backend Docker Image
+    runs-on: ubuntu-latest
+    needs: lint
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+        uses: actions/checkout@v4
 
       - name: Build backend image
         run: docker build -t zylocloud-backend:latest ./backend/.
@@ -25,18 +45,18 @@ jobs:
         run: docker save -o backend-image.tar zylocloud-backend:latest
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: docker-image-backend
           path: backend-image.tar
 
   trivy:
+    name: Security Scan (Trivy)
     runs-on: ubuntu-latest
     needs: build
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v4
         with:
           name: docker-image-backend
 
@@ -53,12 +73,13 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
   dockerhub:
+    name: Push Image to DockerHub
     runs-on: ubuntu-latest
     needs: trivy
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    if: github.event_name == 'push'
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v4
         with:
           name: docker-image-backend
 
@@ -71,16 +92,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Tag Docker Image
+      - name: Tag and Push Docker Image
         run: |
-          VERSION=${{ github.event.workflow_run.head_branch || github.ref_name }}
+          RAW_REF="${GITHUB_REF_NAME}"
+          VERSION=$(echo "$RAW_REF" | sed 's/[^a-zA-Z0-9._-]/-/g')
 
           docker tag zylocloud-backend:latest \
-            ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}
+            "${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}"
+          docker push "${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:${VERSION}"
 
-          if [[ "$VERSION" == "main" ]]; then
+          if [[ "$GITHUB_REF_TYPE" == "branch" && "$RAW_REF" == "main" ]]; then
             docker tag zylocloud-backend:latest \
-              ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
-            docker push ${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest
+              "${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest"
+            docker push "${{ secrets.DOCKERHUB_USERNAME }}/zylocloud-backend:latest"
           fi
