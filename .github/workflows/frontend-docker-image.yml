@@ -1,4 +1,5 @@
-name: Frontend Docker Image
+# Goal: Lint frontend, build Docker image, scan with Trivy, and push to DockerHub (PRs run lint, build & Trivy).
+name: Frontend CI/CD
 
 on:
   push:
@@ -8,24 +9,47 @@ on:
       - 'v*'
     paths:
       - 'frontend/**'
-      - 'backend/**'
-
   pull_request:
     branches:
       - main
     paths:
       - 'frontend/**'
-      - 'backend/**'
-
   workflow_dispatch:
 
 jobs:
-  build:
+  lint:
+    name: Lint Frontend Code
     runs-on: ubuntu-latest
-    if: github.event_name == 'push'
+    defaults:
+      run:
+        working-directory: ./frontend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run linter
+        run: npm run lint
+
+  build:
+    name: Build Frontend Docker Image
+    runs-on: ubuntu-latest
+    needs: lint
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v4
 
       - name: Build frontend image
         run: |
@@ -38,18 +62,18 @@ jobs:
         run: docker save -o frontend-image.tar zylocloud-frontend:latest
 
       - name: Upload artifact
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v4
         with:
           name: docker-image-frontend
           path: frontend-image.tar
 
   trivy:
+    name: Security Scan (Trivy)
     runs-on: ubuntu-latest
     needs: build
-    if: github.event_name == 'push'
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v4
         with:
           name: docker-image-frontend
 
@@ -66,12 +90,13 @@ jobs:
           severity: 'CRITICAL,HIGH'
 
   dockerhub:
+    name: Push Image to DockerHub
     runs-on: ubuntu-latest
     needs: trivy
     if: github.event_name == 'push'
     steps:
       - name: Download artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v4
         with:
           name: docker-image-frontend
 
