@@ -1,166 +1,166 @@
+<div align="center">
+
 # ☁️ ZyloCloud
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Cloud-AWS-orange?style=for-the-badge&logo=amazonaws" />
-  <img src="https://img.shields.io/badge/Infrastructure-Terraform-7B42BC?style=for-the-badge&logo=terraform" />
-  <img src="https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi" />
-  <img src="https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react" />
-  <img src="https://img.shields.io/badge/Container-Docker-2496ED?style=for-the-badge&logo=docker" />
+### Compress. Store. Access. Anywhere.
+
+A secure cloud file compression platform powered by **AWS S3, AWS Lambda, FastAPI, React and Supabase**.
+
+<p>
+  <img src="https://img.shields.io/badge/Cloud-AWS-orange?style=for-the-badge&logo=amazonaws" alt="AWS">
+  <img src="https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react" alt="React">
+  <img src="https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Infrastructure-Terraform-7B42BC?style=for-the-badge&logo=terraform" alt="Terraform">
+  <img src="https://img.shields.io/badge/Automation-Ansible-EE0000?style=for-the-badge&logo=ansible" alt="Ansible">
+  <img src="https://img.shields.io/badge/Containers-Docker-2496ED?style=for-the-badge&logo=docker" alt="Docker">
 </p>
 
-<h3 align="center">Compress. Store. Access. Anywhere.</h3>
+[Repository](https://github.com/nitin-panwar-6963/ZyloCloud) · [Report a Bug](https://github.com/nitin-panwar-6963/ZyloCloud/issues)
 
-<p align="center">
-A secure, serverless cloud file compression platform powered by AWS S3, AWS Lambda, Supabase and FastAPI.
-</p>
+</div>
 
 ---
 
 ## 🚀 Overview
 
-**ZyloCloud** is a cloud-based file compression platform that allows users to securely upload, store, compress and manage files.
+ZyloCloud is a cloud-based file compression platform that lets users securely upload, store, compress and manage files.
 
-Users upload files directly to a private AWS S3 bucket using presigned URLs. An AWS Lambda function automatically detects new uploads, compresses files using GZIP and stores the optimized versions in a second private S3 bucket.
+Files are uploaded directly from the browser to a **private AWS S3 bucket** using presigned URLs. An **S3 ObjectCreated event** triggers an AWS Lambda function, which compresses the uploaded file using GZIP and stores the result in a second private S3 bucket.
 
-A responsive dashboard provides real-time storage statistics, compression savings, file management and analytics.
+A responsive dashboard displays storage usage, compression savings, file activity and compression history.
 
-### ✨ Key Highlights
+### Highlights
 
-- Secure authentication with Supabase Auth.
-- Direct browser-to-S3 uploads using presigned URLs.
-- Event-driven automatic GZIP compression with AWS Lambda.
+- Supabase authentication with email/password and Google OAuth.
+- JWT-protected FastAPI endpoints.
+- Direct browser-to-S3 uploads using presigned PUT URLs.
+- Event-driven GZIP compression with AWS Lambda.
 - Separate private buckets for original and compressed files.
-- Storage optimization and compression analytics.
-- Secure, time-limited download URLs.
-- Infrastructure provisioning using Terraform.
-- Containerized deployment using Docker Compose and Caddy.
+- Compression analytics and file history.
+- Ownership-checked downloads using short-lived presigned URLs.
+- AWS infrastructure provisioned using Terraform.
+- Server configuration automation using Ansible.
+- Docker Compose deployment behind Caddy.
 
 ---
 
 ## 🏗️ System Architecture
 
-<p align="center">
-  <strong>Event-Driven Serverless File Compression Architecture</strong>
-</p>
+The diagram below shows the main upload, compression, metadata and download paths.
 
 ```mermaid
 flowchart TB
-    U["👤 User / Browser"]
+    USER["User / Browser"]
 
     subgraph APP["Application Layer"]
         FE["React + Vite Dashboard"]
-        API["FastAPI Backend"]
         AUTH["Supabase Auth"]
+        API["FastAPI Backend"]
     end
 
-    subgraph AWS["AWS Cloud Infrastructure"]
+    subgraph AWS["AWS Storage & Compute"]
         RAW[("Private S3<br/>Raw Bucket")]
-        LAMBDA["AWS Lambda<br/>Python 3.12 + GZIP"]
+        LAMBDA["AWS Lambda<br/>Python 3.12 · GZIP"]
         COMP[("Private S3<br/>Compressed Bucket")]
     end
 
     DB[("Supabase PostgreSQL<br/>Files · Analytics · History")]
 
-    U --> FE
-    FE --> AUTH
+    USER --> FE
+    FE <--> AUTH
     FE -->|"POST /api/upload"| API
-    API -->|"Create file record"| DB
+    API -->|"Create upload record"| DB
     API -->|"Presigned PUT URL"| FE
-    FE -->|"Direct upload"| RAW
-    RAW -->|"ObjectCreated Event"| LAMBDA
-    LAMBDA -->|"Compressed object"| COMP
+    FE -->|"Direct file upload"| RAW
+    RAW -->|"ObjectCreated event"| LAMBDA
+    LAMBDA -->|"GZIP output"| COMP
     LAMBDA -->|"Update status, sizes & history"| DB
-    FE -->|"Authenticated download request"| API
-    API -->|"Ownership verification"| DB
-    API -->|"Presigned GET URL"| FE
-    FE -->|"Download"| RAW
-    FE -->|"Download compressed file"| COMP
 
-    style U fill:#172554,stroke:#60a5fa,color:#fff
+    FE -->|"Download request + JWT"| API
+    API -->|"Verify owner"| DB
+    API -->|"Presigned GET URL"| FE
+    FE -->|"Download original / compressed object"| RAW
+    FE --> COMP
+
+    style USER fill:#172554,stroke:#60a5fa,color:#fff
     style FE fill:#172554,stroke:#38bdf8,color:#fff
-    style API fill:#123b45,stroke:#2dd4bf,color:#fff
     style AUTH fill:#312e81,stroke:#a78bfa,color:#fff
+    style API fill:#123b45,stroke:#2dd4bf,color:#fff
     style RAW fill:#49300c,stroke:#f59e0b,color:#fff
     style LAMBDA fill:#312e81,stroke:#a78bfa,color:#fff
     style COMP fill:#49300c,stroke:#f59e0b,color:#fff
     style DB fill:#123b32,stroke:#34d399,color:#fff
 ```
 
-### Architecture Flow
+### Request lifecycle
 
-| Step | Component | Operation |
+| Step | Component | Responsibility |
 |---|---|---|
-| 01 | Browser | Requests upload URL |
-| 02 | FastAPI | Validates request and creates Supabase record |
-| 03 | AWS S3 | Receives original file directly |
-| 04 | S3 Event | Triggers AWS Lambda |
-| 05 | AWS Lambda | GZIP compresses uploaded file |
-| 06 | Compressed S3 | Stores optimized file |
-| 07 | Supabase | Updates compression metadata and history |
-| 08 | FastAPI | Verifies ownership and generates download URL |
+| 01 | Browser | Requests an upload URL |
+| 02 | FastAPI | Validates the request and creates a file record |
+| 03 | FastAPI | Returns a presigned S3 PUT URL |
+| 04 | Browser → S3 | Uploads the file directly to the raw bucket |
+| 05 | S3 | Emits an ObjectCreated event |
+| 06 | Lambda | Compresses the object using GZIP |
+| 07 | Compressed S3 | Stores the compressed object |
+| 08 | Lambda → Supabase | Updates status, sizes, ratio and history |
+| 09 | FastAPI | Verifies ownership and creates a download URL |
 
-**Deployment architecture:** Caddy acts as the reverse proxy. `/api/*` routes to FastAPI, while all other requests are served by the frontend. Application containers are not directly exposed to the internet.
+**Reverse proxy:** Caddy routes `/api/*` requests to FastAPI and all other requests to the frontend. The frontend and backend containers are exposed internally through Docker Compose; Caddy is the public entry point.
 
 ---
 
-## ⚡ Features
+## ✨ Features
 
 <table>
-<tr>
-<td width="50%" valign="top">
-
-### 🔐 Authentication
-- Supabase email/password authentication.
-- Google OAuth integration.
-- Email verification.
-- Forgot and reset password.
-- Protected application routes.
-- JWT verification in FastAPI.
-
-### 📊 Dashboard
-- Total storage used.
-- Total storage saved.
-- Compressed file statistics.
-- Storage optimization charts.
-- Recent uploaded files.
-- Drag-and-drop uploads.
-
-### 📤 File Upload
-- Multiple file uploads.
-- Live upload progress.
-- Client and server validation.
-- 50 MB maximum file size.
-- Direct S3 uploads using presigned URLs.
-
-</td>
-<td width="50%" valign="top">
-
-### ⚙️ Automatic Compression
-- S3 ObjectCreated event triggers.
-- AWS Lambda GZIP compression.
-- Separate compressed storage.
-- Duplicate event handling.
-- Idempotent processing.
-- Compression history tracking.
-
-### 🗂️ File Management
-- Search and filtering.
-- File sorting.
-- File details modal.
-- Download original files.
-- Download compressed files.
-- Delete files from both buckets.
-
-### 📈 Analytics & Settings
-- Original vs compressed comparison.
-- Storage savings percentage.
-- File type distribution.
-- Upload activity.
-- Compression history.
-- Profile and theme settings.
-
-</td>
-</tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>🔐 Authentication</h3>
+      <ul>
+        <li>Email/password authentication</li>
+        <li>Google OAuth</li>
+        <li>Email verification</li>
+        <li>Forgot/reset password</li>
+        <li>Protected routes</li>
+        <li>JWT verification in FastAPI</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>📊 Dashboard & Analytics</h3>
+      <ul>
+        <li>Storage used and saved</li>
+        <li>Compressed file statistics</li>
+        <li>Original vs compressed chart</li>
+        <li>File type distribution</li>
+        <li>Upload activity and history</li>
+        <li>Recent files overview</li>
+      </ul>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>📤 Upload & Compression</h3>
+      <ul>
+        <li>Multiple file uploads</li>
+        <li>Drag-and-drop interface</li>
+        <li>Live upload progress</li>
+        <li>Client and server validation</li>
+        <li>50 MB maximum file size</li>
+        <li>Automatic Lambda GZIP compression</li>
+      </ul>
+    </td>
+    <td width="50%" valign="top">
+      <h3>🗂️ File Management</h3>
+      <ul>
+        <li>Search, filter and sort</li>
+        <li>File details modal</li>
+        <li>Download original files</li>
+        <li>Download compressed files</li>
+        <li>Delete objects and database records</li>
+        <li>Compression status tracking</li>
+      </ul>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -170,173 +170,178 @@ flowchart TB
 | Layer | Technologies |
 |---|---|
 | Frontend | React 18, Vite, Tailwind CSS |
-| UI & Charts | Lucide React, Recharts |
+| Charts & Icons | Recharts, Lucide React |
 | Backend | Python, FastAPI, Boto3 |
 | Authentication | Supabase Auth |
-| Database | Supabase PostgreSQL, RLS |
+| Database | Supabase PostgreSQL, Row Level Security |
 | Object Storage | AWS S3 |
-| Compression | AWS Lambda, Python 3.12, GZIP |
+| Serverless Compute | AWS Lambda, Python 3.12 |
+| Compression | GZIP |
 | Infrastructure as Code | Terraform |
-| Configuration Management | Ansible (optional) |
-| Containerization | Docker, Docker Compose |
-| Reverse Proxy | Caddy |
-| CI | GitHub Actions, ESLint |
+| Configuration Management | Ansible |
+| Containers | Docker, Docker Compose |
+| Reverse Proxy & HTTPS | Caddy |
+| Python Linting | Ruff |
 
 ---
 
 ## 📂 Project Structure
 
 ```text
-zylocloud/
+ZyloCloud/
 │
-├── backend/
+├── .github/
+│   └── workflows/          # GitHub Actions workflows
+│
+├── ansible/                # EC2 server configuration and automation
+│
+├── backend/                # FastAPI application
 │   ├── main.py
 │   ├── Dockerfile
 │   └── requirements.txt
 │
-├── frontend/
+├── frontend/               # React + Vite application
 │   ├── src/
 │   ├── public/
-│   ├── supabase/
-│   │   └── schema.sql
+│   ├── supabase/            # Database schema and policies
 │   ├── Dockerfile
-│   ├── nginx.conf
-│   └── eslint.config.js
+│   └── nginx.conf
 │
-├── lambda/
+├── lambda/                 # AWS Lambda compression handler
 │   └── handler.py
 │
-├── infra/
-│   ├── terraform/
-│   └── ansible/
+├── terraform/              # AWS infrastructure as code
 │
-├── .github/
-│   └── workflows/
-│       └── lint-frontend.yml
-│
+├── .gitignore
 ├── Caddyfile
 ├── docker-compose.yml
+├── ruff.toml
 └── README.md
 ```
 
 ---
 
-## 🔄 File Compression Workflow
+## ⚙️ How Compression Works
 
-### 1. Upload Process
+### 1. Upload
 
-- User selects one or multiple files.
-- Frontend sends an upload request to FastAPI.
-- Backend validates the file and creates a database record.
-- FastAPI generates a presigned S3 PUT URL.
-- Browser uploads the file directly to the raw S3 bucket.
+1. The user selects one or more files.
+2. The frontend sends an upload request to FastAPI.
+3. FastAPI validates the file and creates a database record with `uploading` status.
+4. FastAPI generates a presigned S3 PUT URL.
+5. The browser uploads the file directly to the raw S3 bucket.
 
-### 2. Automatic Compression
+### 2. Automatic compression
 
-- S3 detects a new object.
-- An ObjectCreated event triggers AWS Lambda.
-- Lambda downloads the original object.
-- File is compressed using Python GZIP.
-- Compressed file is uploaded to the second private S3 bucket.
-- Supabase is updated with file size, compression ratio and status.
+1. S3 emits an `ObjectCreated` event.
+2. The event invokes the Lambda function.
+3. Lambda reads the original object and compresses it using GZIP.
+4. Lambda writes the compressed object to the compressed S3 bucket.
+5. Lambda updates Supabase with file sizes, compression ratio and processing status.
+6. Duplicate event handling keeps processing idempotent.
 
-### 3. Secure Download
+### 3. Secure download
 
-- User requests a file download.
-- FastAPI validates the Supabase JWT.
-- Backend verifies file ownership.
-- A short-lived presigned GET URL is generated.
-- User downloads the original or compressed file.
+1. The frontend requests a download from FastAPI with the user's JWT.
+2. FastAPI validates the JWT and checks file ownership.
+3. FastAPI generates a short-lived presigned GET URL.
+4. The browser downloads the requested original or compressed object.
+
+### File status
+
+```text
+uploading  →  processing  →  compressed
+                  |
+                  └──────→ failed
+```
 
 ---
 
-## 🔒 Security Implementation
+## 🔒 Security
 
 | Security Layer | Implementation |
 |---|---|
-| Authentication | Supabase Auth |
-| API Authorization | JWT verification |
-| Database Security | Supabase Row Level Security |
+| User Authentication | Supabase Auth |
+| API Authorization | Supabase JWT verification |
+| Database Access | Supabase Row Level Security |
 | File Ownership | Backend ownership checks |
-| S3 Access | Private buckets |
-| Upload Security | Presigned PUT URLs |
-| Download Security | Presigned GET URLs |
+| Object Storage | Private S3 buckets |
+| Upload Access | Presigned PUT URLs |
+| Download Access | Presigned GET URLs |
 | URL Expiration | 5 minutes |
-| Secrets Management | Environment variables |
 | HTTPS | Caddy automatic TLS |
+| Secrets | Environment variables; never expose backend secrets in frontend |
 
-**Security considerations:**
-- Never expose the Supabase secret key in frontend code.
-- Never commit `.env`, `terraform.tfvars` or Terraform state files.
-- Both S3 buckets remain private.
-- Downloads require authentication and ownership verification.
+**Important:** Never commit `.env`, `terraform.tfvars`, credentials or Terraform state files. Keep the Supabase secret key on the backend and Lambda side only.
 
 ---
 
-## 🚀 Installation & Deployment
+## 🚀 Setup & Deployment
 
 ### Prerequisites
 
+- Git
 - Docker and Docker Compose
 - AWS account
 - Supabase project
-- Terraform
-- Git
+- Terraform CLI
+- Ansible (for server configuration)
 
-### 1. Clone Repository
+### 1. Clone the repository
 
 ```bash
-git clone <YOUR_REPOSITORY_URL>
-cd zylocloud
+git clone https://github.com/nitin-panwar-6963/ZyloCloud.git
+cd ZyloCloud
 ```
 
 ### 2. Configure Supabase
 
 1. Create a Supabase project.
 2. Open the SQL Editor.
-3. Execute `frontend/supabase/schema.sql`.
+3. Run the schema file at `frontend/supabase/schema.sql`.
 4. Configure the Site URL and Redirect URLs.
 5. Enable Google OAuth if required.
-6. Obtain the Project URL and API keys.
+6. Obtain the Project URL, publishable key and secret key.
 
-### 3. Provision AWS Infrastructure
+### 3. Provision AWS infrastructure with Terraform
 
-Navigate to Terraform:
+The Terraform configuration is in the root-level `terraform/` directory.
 
 ```bash
-cd infra/terraform
+cd terraform
 ```
 
-Configure environment variables:
+If the repository contains the example files, copy them:
 
 ```bash
 cp .env.example .env
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Configure the required Supabase and AWS values in the environment files.
+Set the required Terraform variables and Supabase Lambda environment values using the variable names defined by the Terraform configuration.
+
+If using a shell environment file:
 
 ```bash
 set -a
 source .env
 set +a
+```
 
+Initialize and review the infrastructure plan:
+
+```bash
 terraform init
 terraform validate
 terraform plan
 terraform apply
 ```
 
-Retrieve the infrastructure outputs:
+After deployment, use the actual Terraform output names defined in the configuration to retrieve the raw bucket, compressed bucket and application credentials.
 
-```bash
-terraform output raw_bucket
-terraform output compressed_bucket
-terraform output app_access_key_id
-terraform output -raw app_secret_access_key
-```
+> Keep `terraform.tfvars`, `.env` and Terraform state files private. Do not commit generated credentials or state.
 
-### 4. Configure Backend
+### 4. Configure the backend
 
 Create `backend/.env`:
 
@@ -344,7 +349,7 @@ Create `backend/.env`:
 SUPABASE_URL=your_supabase_project_url
 SUPABASE_SERVICE_KEY=your_supabase_secret_key
 
-AWS_REGION=ap-south-1
+AWS_REGION=your_aws_region
 AWS_ACCESS_KEY_ID=your_access_key
 AWS_SECRET_ACCESS_KEY=your_secret_key
 
@@ -355,7 +360,9 @@ MAX_FILE_MB=50
 CORS_ORIGIN=http://localhost:200
 ```
 
-### 5. Configure Frontend
+Use the exact variable names expected by the backend and Lambda configuration. Never put the Supabase secret key or AWS secret credentials in frontend variables.
+
+### 5. Configure the frontend
 
 Create `frontend/.env`:
 
@@ -364,13 +371,14 @@ VITE_SUPABASE_URL=your_supabase_project_url
 VITE_SUPABASE_ANON_KEY=your_supabase_publishable_key
 ```
 
-**Note:** Frontend environment variables are baked into the production build. Rebuild the frontend after changing them.
+Vite variables are included at build time. Rebuild the frontend after changing them.
 
-### 6. Run Application
+### 6. Start with Docker Compose
 
-From the project root:
+Return to the repository root:
 
 ```bash
+cd ..
 docker compose up -d --build
 ```
 
@@ -382,28 +390,32 @@ http://localhost:200
 
 ---
 
-## 🌐 Production Deployment
+## 🌐 Server Deployment with Ansible
 
-To deploy ZyloCloud on an AWS EC2 instance or another Linux server:
+The repository includes a root-level `ansible/` directory for server configuration.
 
-1. Configure your domain or DuckDNS hostname in `Caddyfile`.
-2. Configure Docker Compose to expose Caddy ports 80 and 443.
-3. Allow inbound HTTP and HTTPS traffic in your firewall.
-4. Configure the production URL in Supabase Redirect URLs.
-5. Update `CORS_ORIGIN` and S3 CORS allowed origins.
-6. Deploy the application.
+The deployment process is:
+
+1. Provision the target server and configure SSH access.
+2. Update the Ansible inventory and variables for the target host.
+3. Configure required application environment files securely on the server.
+4. Run the appropriate Ansible playbook from the `ansible/` directory.
+5. Deploy or restart the Docker Compose application.
+
+Run the playbook using the inventory and playbook filenames present in the repository:
 
 ```bash
-docker compose up -d --build
+cd ansible
+ansible-playbook -i <inventory-file> <playbook-file>
 ```
 
-Caddy automatically provisions and renews HTTPS certificates for supported public domains.
+For production, configure the public domain in `Caddyfile`, expose ports 80 and 443 through the firewall, and update Supabase Redirect URLs, backend `CORS_ORIGIN` and S3 CORS allowed origins to match the HTTPS domain.
 
 ---
 
-## 🔌 API Documentation
+## 🔌 API Reference
 
-All endpoints except the health check require:
+All endpoints except `/api/health` require:
 
 ```http
 Authorization: Bearer <SUPABASE_JWT>
@@ -411,137 +423,72 @@ Authorization: Bearer <SUPABASE_JWT>
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/upload` | Validate and create upload record, return presigned URL |
-| GET | `/api/files` | Retrieve user's files |
-| GET | `/api/files/{id}` | Get file details |
-| DELETE | `/api/files/{id}` | Delete file from storage and database |
-| GET | `/api/files/{id}/download` | Download compressed file |
-| GET | `/api/files/{id}/download-original` | Download original file |
+| POST | `/api/upload` | Validate upload and return presigned PUT URL |
+| GET | `/api/files` | List the authenticated user's files |
+| GET | `/api/files/{id}` | Retrieve file details |
+| DELETE | `/api/files/{id}` | Delete file objects and database record |
+| GET | `/api/files/{id}/download` | Get compressed file download URL |
+| GET | `/api/files/{id}/download-original` | Get original file download URL |
 | GET | `/api/analytics` | Retrieve storage and compression analytics |
 | GET | `/api/compression/history` | Retrieve compression history |
-| GET | `/api/health` | Application health check |
-
-### File Processing Status
-
-```text
-uploading
-    |
-    v
-processing
-    |
-    v
-compressed
-
-    OR
-
-   failed
-```
+| GET | `/api/health` | Health check; no authentication required |
 
 ---
 
-## 🧪 Development Mode
+## 🧹 Code Quality
 
-### Backend
+Python linting is configured through the root-level `ruff.toml`.
 
-```bash
-cd backend
-
-pip install -r requirements.txt
-
-uvicorn main:app --reload
-```
-
-Backend:
-
-```text
-http://localhost:8000
-```
-
-### Frontend
+Run Ruff from the repository root:
 
 ```bash
-cd frontend
-
-npm install
-npm run dev
+ruff check backend/
 ```
-
-Frontend:
-
-```text
-http://localhost:5173
-```
-
-Configure:
-
-```env
-CORS_ORIGIN=http://localhost:5173
-```
-
-Add the development URL to Supabase Redirect URLs and the S3 CORS configuration.
-
----
-
-## 🧹 Code Quality & CI
 
 Frontend linting:
 
 ```bash
 cd frontend
+npm install
 npm run lint
 ```
 
-GitHub Actions automatically runs the frontend ESLint check on pushes and pull requests targeting `main` when frontend files are changed.
-
-Workflow:
-
-```text
-GitHub Push / Pull Request
-          |
-          v
-     GitHub Actions
-          |
-          v
-      Install Dependencies
-          |
-          v
-       Run ESLint
-          |
-          v
-      Validation Result
-```
+GitHub Actions workflow automation can be found under `.github/workflows/`. Check the files in that directory for the currently configured triggers and checks.
 
 ---
 
-## 🛠️ Troubleshooting
+## 🩺 Troubleshooting
 
-| Issue | Solution |
+| Problem | What to check |
 |---|---|
-| Signup returns 500 | Re-run the latest schema and inspect Supabase Auth logs |
-| 403 on profiles | Verify database grants and RLS policies |
-| `otp_expired` | Request a new verification email |
-| Upload CORS error | Add the exact frontend URL to S3 CORS |
-| File stuck uploading | Check S3 trigger, Lambda logs and environment variables |
-| Google redirect mismatch | Verify the exact Supabase callback URL |
-| Port already allocated | Stop the conflicting process or change port mapping |
+| Signup returns 500 | Latest Supabase schema, Auth logs and email configuration |
+| 403 on profiles | Database grants and RLS policies |
+| `otp_expired` | Request a fresh verification email |
+| Upload CORS error | Exact application origin in raw S3 bucket CORS |
+| File remains `uploading` | S3 event notification, Lambda logs and Lambda environment variables |
+| Google redirect mismatch | Exact Supabase OAuth callback URL |
+| Port already allocated | Stop the conflicting process or change the host port mapping |
+| Lambda cannot update Supabase | Supabase URL, service key and network/configuration settings |
 
 ---
 
-## 🔮 Future Improvements
+## 🔮 Possible Improvements
 
 - Infrastructure monitoring and alerting.
-- Automated backup and recovery.
-- Advanced compression algorithms.
-- Multi-region storage support.
-- Enhanced upload and download analytics.
-- Automated infrastructure deployment pipeline.
+- Automated backups and recovery.
+- Additional compression formats.
+- Multi-region storage.
+- More detailed operational metrics.
+- Expanded automated CI/CD and deployment validation.
 
 ---
 
-<p align="center">
-  <strong>☁️ ZyloCloud</strong>
-  <br/>
-  Compress. Store. Access. Anywhere.
-  <br/><br/>
-  Built with React, FastAPI, Supabase and AWS.
-</p>
+<div align="center">
+
+### ☁️ ZyloCloud
+
+**Compress. Store. Access. Anywhere.**
+
+Built with React, FastAPI, Supabase and AWS.
+
+</div>
